@@ -180,7 +180,12 @@ public final class OrderService {
             throw new IllegalArgumentException("Nie możesz kupić własnej oferty");
         }
 
-        // Oferta niedostepna (juz zarezerwowana, sprzedana, ukryta) - 409
+        // Ktos wlasnie placi za te oferte - osobny komunikat, bo to stan przejsciowy (409)
+        if (offer.status() == OfferStatus.RESERVED) {
+            throw StatusException.conflict("Ktoś właśnie płaci za tę ofertę. Spróbuj ponownie za kilka minut.");
+        }
+
+        // Oferta niedostepna (sprzedana, ukryta) - 409
         if (offer.status() != OfferStatus.ACTIVE) {
             throw StatusException.conflict("Ta oferta nie jest już dostępna");
         }

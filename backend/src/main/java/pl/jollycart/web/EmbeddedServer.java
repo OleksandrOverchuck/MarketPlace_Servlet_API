@@ -2,6 +2,8 @@ package pl.jollycart.web;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import org.apache.catalina.Context;
 import org.apache.catalina.Wrapper;
@@ -17,6 +19,7 @@ import pl.jollycart.config.AppConfig;
 import pl.jollycart.user.UserDao;
 import pl.jollycart.web.filter.AuthorizationFilter;
 import pl.jollycart.web.filter.CorsFilter;
+import pl.jollycart.web.filter.OriginCheckFilter;
 import pl.jollycart.web.filter.UserStatusFilter;
 
 /** Uruchamia wbudowany Tomcat, rejestruje filtry (w kolejnosci wykonania) i ApiServlet. */
@@ -42,8 +45,16 @@ public final class EmbeddedServer {
         cookieProcessor.setSameSiteCookies("Lax");
         context.setCookieProcessor(cookieProcessor);
 
-        // Kolejnosc filtrow: CORS -> sesja i status uzytkownika -> reguly dostepu
+        // Zrodla, z ktorych przyjmujemy zadania zmieniajace dane: adresy lokalne + adres aplikacji
+        // z APP_FRONTEND_URL (np. https://nazwa.azurewebsites.net w chmurze).
+        Set<String> originsForCsrfCheck = new LinkedHashSet<>(config.corsAllowedOrigins());
+        if (config.frontendUrl() != null && !config.frontendUrl().isBlank()) {
+            originsForCsrfCheck.add(config.frontendUrl().trim());
+        }
+
+        // Kolejnosc filtrow: CORS -> ochrona CSRF (Origin) -> sesja i status uzytkownika -> reguly dostepu
         addFilter(context, "cors", new CorsFilter(config.corsAllowedOrigins()));
+        addFilter(context, "originCheck", new OriginCheckFilter(originsForCsrfCheck));
         addFilter(context, "userStatus", new UserStatusFilter(userDao));
         addFilter(context, "authorization", new AuthorizationFilter());
 

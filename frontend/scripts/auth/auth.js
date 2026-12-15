@@ -647,13 +647,6 @@ function displayLoggedUser(user) {
         </a>`
             : ""
         }
-
-        <a
-          href="reviews.html"
-          class="account-menu-item"
-        >
-          Oceny
-        </a>
     
       </div>
 
