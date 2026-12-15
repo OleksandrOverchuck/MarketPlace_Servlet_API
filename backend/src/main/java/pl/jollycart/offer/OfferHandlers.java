@@ -23,6 +23,7 @@ public final class OfferHandlers {
         router.get("/api/offers/count", this::countActive);
         router.get("/api/offers/{id}", this::getOne);
         router.put("/api/offers/{id}", this::update);
+        router.delete("/api/offers/{id}", this::delete);
     }
 
     private void create(Ctx ctx) throws IOException {
@@ -57,6 +58,11 @@ public final class OfferHandlers {
         long id = ctx.pathLong("id");
         UpdateOfferRequest request = ctx.body(UpdateOfferRequest.class);
         ctx.json(200, offerService.updateOffer(id, ctx.currentUser(), request));
+    }
+
+    private void delete(Ctx ctx) throws IOException {
+        offerService.deleteOffer(ctx.pathLong("id"), ctx.currentUser());
+        ctx.noContent();
     }
 
     /* ---- parametry zapytania: zla wartosc to blad 400 ---- */

@@ -8,6 +8,7 @@ import org.apache.catalina.Wrapper;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.tomcat.util.descriptor.web.FilterDef;
 import org.apache.tomcat.util.descriptor.web.FilterMap;
+import org.apache.tomcat.util.http.Rfc6265CookieProcessor;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.MultipartConfigElement;
@@ -34,6 +35,12 @@ public final class EmbeddedServer {
         tomcat.getConnector();
 
         Context context = tomcat.addContext("", docBase.toString());
+
+        // Ciasteczko sesji z SameSite=Lax: przegladarka nie dolacza go do zadan POST z obcych stron
+        // (dodatkowa obrona przed CSRF; odpowiednik server.servlet.session.cookie.same-site=lax w Spring).
+        Rfc6265CookieProcessor cookieProcessor = new Rfc6265CookieProcessor();
+        cookieProcessor.setSameSiteCookies("Lax");
+        context.setCookieProcessor(cookieProcessor);
 
         // Kolejnosc filtrow: CORS -> sesja i status uzytkownika -> reguly dostepu
         addFilter(context, "cors", new CorsFilter(config.corsAllowedOrigins()));

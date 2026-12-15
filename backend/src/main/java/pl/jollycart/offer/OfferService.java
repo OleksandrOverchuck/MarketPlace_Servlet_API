@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.LongPredicate;
 
+import pl.jollycart.admin.ContentCleanupService;
 import pl.jollycart.category.Category;
 import pl.jollycart.category.CategoryDao;
 import pl.jollycart.db.Db;
@@ -15,6 +16,7 @@ public final class OfferService {
 
     private final OfferDao offerDao;
     private final CategoryDao categoryDao;
+    private final ContentCleanupService contentCleanupService;
 
     /**
      * Czy sprzedawca ma aktywne konto wyplat (userId -> true/false).
@@ -22,10 +24,12 @@ public final class OfferService {
      */
     private final LongPredicate payoutReady;
 
-    public OfferService(OfferDao offerDao, CategoryDao categoryDao, LongPredicate payoutReady) {
+    public OfferService(OfferDao offerDao, CategoryDao categoryDao, LongPredicate payoutReady,
+                        ContentCleanupService contentCleanupService) {
         this.offerDao = offerDao;
         this.categoryDao = categoryDao;
         this.payoutReady = payoutReady;
+        this.contentCleanupService = contentCleanupService;
     }
 
     /** Orientacyjny obszar lokalizacji do mapy; wszystkie wartosci null = brak obszaru. */
@@ -180,6 +184,26 @@ public final class OfferService {
             offerDao.update(updated);
 
             return OfferResponse.from(updated, user, category);
+        });
+    }
+
+    public void deleteOffer(long offerId, User user) {
+        Db.inTransaction(() -> {
+            // Blokada wiersza: kupujacy nie zarezerwuje oferty w trakcie usuwania.
+            Offer offer = offerDao.findByIdForUpdate(offerId)
+                    .orElseThrow(() -> new IllegalArgumentException("Oferta nie została znaleziona"));
+
+            if (!offer.userId().equals(user.id())) {
+                throw new IllegalArgumentException("Nie możesz usunąć cudzej oferty");
+            }
+
+            if (offer.status() == OfferStatus.RESERVED) {
+                throw new IllegalArgumentException(
+                        "Oferta jest w trakcie transakcji - nie można jej teraz usunąć");
+            }
+
+            // Usuwa tez zdjecia, aplikacje o prace i CV (klucze obce).
+            contentCleanupService.deleteOffer(offerId);
         });
     }
 

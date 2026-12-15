@@ -133,8 +133,9 @@ public final class Main {
         // Sprzedawca moze wlaczyc platnosc przez JollyCart dopiero, gdy Stripe potwierdzi jego konto wyplat.
         SellerAccountService sellerAccountService = new SellerAccountService(
                 sellerAccountDao, config.frontendUrl(), paymentConfig.stripePublishableKey());
-        OfferService offerService =
-                new OfferService(offerDao, categoryDao, sellerAccountService::isPayoutReady);
+        ContentCleanupService contentCleanupService = new ContentCleanupService(fileService);
+        OfferService offerService = new OfferService(
+                offerDao, categoryDao, sellerAccountService::isPayoutReady, contentCleanupService);
         OfferImageService offerImageService =
                 new OfferImageService(offerImageDao, offerDao, fileService, imageFileValidator);
 
@@ -176,7 +177,6 @@ public final class Main {
                 jobApplicationDao, offerDao, new CvFileService(fileService, storedFileDao));
 
         AuditService auditService = new AuditService(auditLogDao);
-        ContentCleanupService contentCleanupService = new ContentCleanupService(fileService);
         AdminService adminService =
                 new AdminService(userDao, staffDao, contentCleanupService, auditService);
         ModerationService moderationService = new ModerationService(
