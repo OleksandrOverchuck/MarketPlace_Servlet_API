@@ -87,6 +87,10 @@ document.addEventListener("DOMContentLoaded", () => {
     ?.addEventListener("click", handleAvatarDelete);
 
   setupPhoneValidation();
+
+  document
+    .getElementById("password-settings-form")
+    ?.addEventListener("submit", handlePasswordChange);
 });
 
 async function loadSettingsUser() {
@@ -111,6 +115,7 @@ async function loadSettingsUser() {
 
     fillSettingsForm(user);
     renderSettingsAvatar(user.avatarUrl);
+    renderPasswordSection(user);
   } catch (error) {
     console.error("Błąd pobierania ustawień:", error);
 
@@ -607,4 +612,109 @@ function escapeSettingsHtml(value) {
   div.textContent = value;
 
   return div.innerHTML;
+}
+
+/* =========================
+   ZMIANA HASŁA
+   Dostępna dla każdego konta lokalnego (USER, MODERATOR i ADMIN).
+   ========================= */
+
+function renderPasswordSection(user) {
+  const form = document.getElementById("password-settings-form");
+  const info = document.getElementById("password-info");
+
+  if (!form || !info) {
+    return;
+  }
+
+  if (user.authProvider !== "LOCAL") {
+    form.hidden = true;
+    info.textContent =
+      "To konto loguje się przez Google i nie ma lokalnego hasła do zmiany.";
+    return;
+  }
+
+  form.hidden = false;
+  info.textContent = user.passwordChangeRequired
+    ? "To konto ma hasło tymczasowe. Wpisz je jako obecne, a następnie ustaw własne."
+    : "Ustaw nowe hasło do logowania na to konto.";
+}
+
+async function handlePasswordChange(event) {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = document.getElementById("save-password-button");
+
+  const currentPassword = document.getElementById("current-password").value;
+  const newPassword = document.getElementById("new-password").value;
+  const confirmPassword = document.getElementById("confirm-password").value;
+
+  if (newPassword.length < 8 || newPassword.length > 100) {
+    showPasswordMessage("Hasło musi mieć od 8 do 100 znaków.", true);
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    showPasswordMessage("Hasła nie są zgodne.", true);
+    return;
+  }
+
+  if (newPassword === currentPassword) {
+    showPasswordMessage("Nowe hasło musi różnić się od obecnego.", true);
+    return;
+  }
+
+  button.disabled = true;
+  showPasswordMessage("Zapisywanie nowego hasła...", false);
+
+  try {
+    const response = await fetch(`${SETTINGS_API_BASE_URL}/api/users/me/password`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      }),
+    });
+
+    const data = await readJsonResponse(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data?.message || data?.error || "Nie udało się zmienić hasła.",
+      );
+    }
+
+    form.reset();
+
+    if (currentSettingsUser) {
+      currentSettingsUser.passwordChangeRequired = false;
+      renderPasswordSection(currentSettingsUser);
+    }
+
+    showPasswordMessage("Hasło zostało zmienione.", false);
+  } catch (error) {
+    console.error("Błąd zmiany hasła:", error);
+
+    showPasswordMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showPasswordMessage(message, isError) {
+  const element = document.getElementById("password-message");
+
+  if (!element) {
+    return;
+  }
+
+  element.textContent = message;
+  element.classList.toggle("is-error", Boolean(isError));
+  element.classList.toggle("is-success", !isError);
 }

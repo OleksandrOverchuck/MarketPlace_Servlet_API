@@ -434,6 +434,92 @@
             </div>
           </form>
         </section>
+
+        <!-- =========================
+             ZMIANA HASŁA
+             ========================= -->
+
+        <section class="settings-card" id="password-section">
+          <div class="settings-card-header">
+            <span class="settings-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <rect x="5" y="11" width="14" height="9" rx="2"></rect>
+                <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+              </svg>
+            </span>
+
+            <div>
+              <span class="settings-eyebrow">Bezpieczeństwo</span>
+
+              <h2>Zmiana hasła</h2>
+
+              <p id="password-info">
+                Ustaw nowe hasło do logowania na to konto.
+              </p>
+            </div>
+          </div>
+
+          <form id="password-settings-form" class="settings-form" hidden>
+            <div class="settings-form-grid">
+              <div class="settings-field settings-field-full">
+                <label for="current-password">Obecne hasło</label>
+
+                <input
+                  id="current-password"
+                  name="currentPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                />
+              </div>
+
+              <div class="settings-field">
+                <label for="new-password">Nowe hasło</label>
+
+                <input
+                  id="new-password"
+                  name="newPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="8"
+                  maxlength="100"
+                  required
+                />
+
+                <span class="settings-help">Od 8 do 100 znaków.</span>
+              </div>
+
+              <div class="settings-field">
+                <label for="confirm-password">Powtórz nowe hasło</label>
+
+                <input
+                  id="confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  maxlength="100"
+                  required
+                />
+              </div>
+            </div>
+
+            <div
+              id="password-message"
+              class="settings-message"
+              aria-live="polite"
+            ></div>
+
+            <div class="settings-actions">
+              <button
+                type="submit"
+                class="settings-save-button"
+                id="save-password-button"
+              >
+                Zmień hasło
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
     </main>
 
