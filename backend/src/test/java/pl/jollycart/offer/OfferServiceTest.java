@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -22,17 +21,26 @@ class OfferServiceTest {
     private final OfferService service = new OfferService(offers, categories, id -> true, cleanup);
 
     @Test void trimsAndLowercasesSearchTermsBeforeDaoCall() {
-        when(offers.search("%rower%", "%krakow%", 3L, OfferType.SALE,
-                new BigDecimal("10"), new BigDecimal("100"))).thenReturn(List.of());
-        service.searchOffers("  ROWER ", " Krakow ", 3L, OfferType.SALE,
-                new BigDecimal("10"), new BigDecimal("100"));
+        try (MockedStatic<pl.jollycart.db.Db> ignored = DbTestSupport.mockTransactions()) {
+            service.searchOffers("  ROWER ", " Krakow ", 3L, OfferType.SALE,
+                    new BigDecimal("10"), new BigDecimal("100"), 2, 20);
+        }
         verify(offers).search("%rower%", "%krakow%", 3L, OfferType.SALE,
-                new BigDecimal("10"), new BigDecimal("100"));
+                new BigDecimal("10"), new BigDecimal("100"), 2, 20);
     }
 
     @Test void convertsBlankSearchTermsToNoFilter() {
-        service.searchOffers("  ", null, null, null, null, null);
-        verify(offers).search(null, null, null, null, null, null);
+        try (MockedStatic<pl.jollycart.db.Db> ignored = DbTestSupport.mockTransactions()) {
+            service.searchOffers("  ", null, null, null, null, null, 0, 20);
+        }
+        verify(offers).search(null, null, null, null, null, null, 0, 20);
+    }
+
+    @Test void limitsPagingParametersBeforeDaoCall() {
+        try (MockedStatic<pl.jollycart.db.Db> ignored = DbTestSupport.mockTransactions()) {
+            service.searchOffers(null, null, null, null, null, null, -1, 1000);
+        }
+        verify(offers).search(null, null, null, null, null, null, 0, 100);
     }
 
     @Test void refusesOnlinePaymentForJobOffers() {
