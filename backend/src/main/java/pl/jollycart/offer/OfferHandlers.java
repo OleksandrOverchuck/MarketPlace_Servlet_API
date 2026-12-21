@@ -1,5 +1,7 @@
 package pl.jollycart.offer;
 
+import pl.jollycart.web.QueryParams;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 
@@ -38,7 +40,9 @@ public final class OfferHandlers {
                 parseLong(ctx.query("categoryId"), "categoryId"),
                 parseType(ctx.query("type")),
                 parseDecimal(ctx.query("minPrice"), "minPrice"),
-                parseDecimal(ctx.query("maxPrice"), "maxPrice")
+                parseDecimal(ctx.query("maxPrice"), "maxPrice"),
+                QueryParams.intParam(ctx, "page", 0),
+                QueryParams.intParam(ctx, "size", OfferPaging.DEFAULT_SIZE)
         ));
     }
 

@@ -1,5 +1,7 @@
 package pl.jollycart.offer;
 
+import pl.jollycart.admin.PageResponse;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -112,11 +114,13 @@ public final class OfferDao {
     /**
      * Wyszukiwanie: zawsze tylko ACTIVE oferty ACTIVE (niezablokowanych) uzytkownikow;
      * kazdy z pozostalych filtrow jest opcjonalny (null = pomijamy). Najnowsze na poczatku.
+     * Zwraca jedna strone (numeracja od 0) oraz laczna liczbe pasujacych ofert.
      */
-    public List<OfferResponse> search(String searchPattern, String locationPattern, Long categoryId,
-                                      OfferType type, BigDecimal minPrice, BigDecimal maxPrice) {
-        StringBuilder sql = new StringBuilder(RESPONSE_SELECT)
-                .append("WHERE o.status = ? AND u.status = ? ");
+    public PageResponse<OfferResponse> search(String searchPattern, String locationPattern, Long categoryId,
+                                              OfferType type, BigDecimal minPrice, BigDecimal maxPrice,
+                                              int page, int size) {
+        // Ten sam warunek WHERE dla zliczania i dla pobierania strony.
+        StringBuilder sql = new StringBuilder("WHERE o.status = ? AND u.status = ? ");
         List<Object> params = new ArrayList<>();
         params.add(OfferStatus.ACTIVE);
         params.add(AccountStatus.ACTIVE);
@@ -147,9 +151,22 @@ public final class OfferDao {
             params.add(maxPrice);
         }
 
-        sql.append("ORDER BY o.created_at DESC, o.id DESC");
+        long total = Db.one(
+                "SELECT COUNT(*) FROM offers o JOIN users u ON u.id = o.user_id " + sql,
+                rs -> rs.getLong(1),
+                params.toArray()
+        ).orElse(0L);
 
-        return Db.list(sql.toString(), RESPONSE_MAPPER, params.toArray());
+        params.add(size);
+        params.add((long) page * size);
+
+        List<OfferResponse> items = Db.list(
+                RESPONSE_SELECT + sql + "ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?",
+                RESPONSE_MAPPER,
+                params.toArray()
+        );
+
+        return PageResponse.of(items, page, size, total);
     }
 
     public long countActive() {

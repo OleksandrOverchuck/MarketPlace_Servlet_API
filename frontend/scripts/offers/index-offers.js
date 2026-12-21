@@ -1,6 +1,10 @@
 const INDEX_OFFERS_API_BASE_URL = "http://localhost:8080";
 
+const INDEX_OFFERS_PAGE_SIZE = 20;
+
 let indexCategories = [];
+let indexOfferFilters = {};
+let indexOfferRequestId = 0;
 
 document.addEventListener("DOMContentLoaded", async () => {
   setupOfferSearch();
@@ -97,12 +101,20 @@ async function loadPublicOffers() {
 
 async function searchPublicOffers(
   filters = {},
-  { scrollToOffers = false } = {},
+  { scrollToOffers = false, page = 0 } = {},
 ) {
   const grid = document.getElementById("offers-grid");
   if (!grid) return;
 
-  const params = new URLSearchParams();
+  // Zmiana strony używa filtrów z ostatniego wyszukiwania, a nie z pól formularza.
+  indexOfferFilters = filters;
+  const requestId = ++indexOfferRequestId;
+  renderOfferPagination(null);
+
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(INDEX_OFFERS_PAGE_SIZE),
+  });
 
   if (filters.search) {
     params.set("search", filters.search);
@@ -121,8 +133,7 @@ async function searchPublicOffers(
   `;
 
   try {
-    const query = params.toString();
-    const url = `${INDEX_OFFERS_API_BASE_URL}/api/offers${query ? `?${query}` : ""}`;
+    const url = `${INDEX_OFFERS_API_BASE_URL}/api/offers?${params}`;
 
     const response = await fetch(url, {
       method: "GET",
@@ -135,7 +146,21 @@ async function searchPublicOffers(
       );
     }
 
-    if (!Array.isArray(data) || data.length === 0) {
+    // Starsza odpowiedź, która przyszła po nowszym zapytaniu, jest pomijana.
+    if (requestId !== indexOfferRequestId) return;
+
+    const offers = Array.isArray(data?.items) ? data.items : [];
+
+    // Numer strony poza zakresem (np. ogłoszenia usunięto): pokaż ostatnią stronę.
+    if (!offers.length && data.totalPages > 0 && page >= data.totalPages) {
+      await searchPublicOffers(filters, {
+        scrollToOffers,
+        page: data.totalPages - 1,
+      });
+      return;
+    }
+
+    if (offers.length === 0) {
       grid.innerHTML = `
         <div class="offers-empty-state">
           <h3>Brak pasujących ogłoszeń</h3>
@@ -143,9 +168,12 @@ async function searchPublicOffers(
         </div>
       `;
     } else {
-      const cards = await Promise.all(data.map(renderPublicOffer));
+      const cards = await Promise.all(offers.map(renderPublicOffer));
+      if (requestId !== indexOfferRequestId) return;
       grid.innerHTML = cards.join("");
     }
+
+    renderOfferPagination(data);
 
     if (scrollToOffers) {
       document.getElementById("offers")?.scrollIntoView({
@@ -154,6 +182,7 @@ async function searchPublicOffers(
       });
     }
   } catch (error) {
+    if (requestId !== indexOfferRequestId) return;
     console.error("Błąd pobierania ogłoszeń:", error);
     grid.innerHTML = `
       <div class="offers-empty-state offers-error-state">
@@ -162,6 +191,33 @@ async function searchPublicOffers(
       </div>
     `;
   }
+}
+
+function renderOfferPagination(data) {
+  const nav = document.getElementById("offers-pagination");
+  if (!nav) return;
+
+  if (!data || !data.totalPages) {
+    nav.hidden = true;
+    nav.innerHTML = "";
+    return;
+  }
+
+  nav.hidden = false;
+  nav.innerHTML = `
+    <button type="button" data-page="${data.page - 1}" ${data.page <= 0 ? "disabled" : ""}>Poprzednia</button>
+    <span>Strona ${data.page + 1} z ${data.totalPages} (ogłoszeń: ${data.totalItems})</span>
+    <button type="button" data-page="${data.page + 1}" ${data.page + 1 >= data.totalPages ? "disabled" : ""}>Następna</button>
+  `;
+
+  nav.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      searchPublicOffers(indexOfferFilters, {
+        scrollToOffers: true,
+        page: Number(button.dataset.page),
+      });
+    });
+  });
 }
 
 async function renderPublicOffer(offer) {

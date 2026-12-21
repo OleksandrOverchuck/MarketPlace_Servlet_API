@@ -1,5 +1,7 @@
 package pl.jollycart.offer;
 
+import pl.jollycart.admin.PageResponse;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -121,10 +123,14 @@ public final class OfferService {
         return offerDao.findResponsesByUserId(userId);
     }
 
-    public List<OfferResponse> searchOffers(String search, String location, Long categoryId,
-                                            OfferType type, BigDecimal minPrice, BigDecimal maxPrice) {
-        return offerDao.search(
-                likePattern(search), likePattern(location), categoryId, type, minPrice, maxPrice);
+    public PageResponse<OfferResponse> searchOffers(String search, String location, Long categoryId,
+                                            OfferType type, BigDecimal minPrice, BigDecimal maxPrice,
+                                            int page, int size) {
+        int pageSize = OfferPaging.size(size);
+        // Transakcja: COUNT i SELECT widzą ten sam stan bazy.
+        return Db.inTransaction(() -> offerDao.search(
+                likePattern(search), likePattern(location), categoryId, type, minPrice, maxPrice,
+                OfferPaging.page(page, pageSize), pageSize));
     }
 
     public long countActiveOffers() {
